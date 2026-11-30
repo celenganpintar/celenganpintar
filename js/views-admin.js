@@ -35,7 +35,7 @@
   CP.views.siswa = {
     render: function () {
       var kls = []; var seen = {}; CP.D().siswa.forEach(function (s) { if (!seen[s.kelas]) { seen[s.kelas] = 1; kls.push(s.kelas); } }); kls.sort();
-      return html`<div class="row between wrap" style="gap:10px"><h1 class="grow">Siswa</h1>${isB() ? html`<div class="row wrap" style="gap:8px"><button type="button" class="btn sm sec" data-act="simpor">${raw(ic('upload', 18))}Impor</button><button type="button" class="btn sm sec" data-act="spin">${raw(ic('key-round', 18))}PIN Massal</button><button type="button" class="btn sm" data-act="sbaru">${raw(ic('plus', 18))}Siswa</button></div>` : ''}</div>
+      return html`<div class="row between wrap" style="gap:10px"><h1 class="grow">Siswa</h1>${isB() ? html`<div class="row wrap" style="gap:8px"><button type="button" class="btn sm sec" data-act="simpor">${raw(ic('upload', 18))}Impor</button><button type="button" class="btn sm sec" data-act="spin">${raw(ic('key-round', 18))}PIN Massal</button><button type="button" class="btn sm sec" data-act="sdaftarpin">${raw(ic('eye', 18))}Lihat PIN</button><button type="button" class="btn sm" data-act="sbaru">${raw(ic('plus', 18))}Siswa</button></div>` : ''}</div>
         <div class="row wrap" style="gap:10px"><div class="inp-wrap grow" style="min-width:200px">${raw(ic('search', 20))}<input class="inp" id="sq" type="search" placeholder="Cari nama, NIS, atau orang tua…" value="${SQ.q}" aria-label="Cari siswa"></div>
           <select class="inp" id="sk" style="width:auto;min-width:120px" aria-label="Filter kelas"><option value="">Semua kelas</option>${kls.map(function (k) { return html`<option ${SQ.kelas === k ? 'selected' : ''}>${k}</option>`; })}</select></div>
         <div class="chips" role="group" aria-label="Filter status">${[['Aktif', 'Aktif'], ['', 'Semua'], ['Lulus', 'Lulus'], ['Pindah', 'Pindah']].map(function (c) { return html`<button type="button" class="chip" data-act="sst" data-v="${c[0]}" aria-pressed="${SQ.status === c[0]}">${c[1]}</button>`; })}</div>
@@ -50,10 +50,13 @@
   CP.act.smore = function () { SQ.limit += 120; $('#slist2').innerHTML = CP.str(siswaList()); };
   CP.act.sdet = function (el) {
     var s = CP.D().siswa.filter(function (x) { return x.nis === el.dataset.nis; })[0]; if (!s) return;
-    var sh = CP.sheet(s.nama, html`<dl class="kv"><dt>NIS</dt><dd>${s.nis}</dd><dt>Kelas</dt><dd>${s.kelas}</dd><dt>Panggilan</dt><dd>${s.panggilan || '—'}</dd><dt>Orang tua</dt><dd>${s.ortu || '—'}</dd><dt>Saldo</dt><dd class="tnum">${CP.rp(s.saldo)}</dd><dt>Status</dt><dd>${s.status}</dd><dt>PIN orang tua</dt><dd>${s.pin ? 'Sudah dibuat' : 'Belum dibuat'}</dd></dl>
+    var sh = CP.sheet(s.nama, html`<dl class="kv"><dt>NIS</dt><dd>${s.nis}</dd><dt>Kelas</dt><dd>${s.kelas}</dd><dt>Panggilan</dt><dd>${s.panggilan || '—'}</dd><dt>Orang tua</dt><dd>${s.ortu || '—'}</dd><dt>Saldo</dt><dd class="tnum">${CP.rp(s.saldo)}</dd><dt>Status</dt><dd>${s.status}</dd><dt>PIN orang tua</dt><dd id="spinbox">${pinBaris(s)}</dd></dl>
       ${isB() ? html`<div class="actions"><button type="button" class="btn sec" data-e>${raw(ic('pencil', 18))}Ubah data</button><button type="button" class="btn sec" data-p>${raw(ic('key-round', 18))}${s.pin ? 'Reset PIN' : 'Buat PIN'}</button></div>
-      <div class="field"><label for="sstat">Ubah status siswa</label><div class="row" style="gap:8px"><select class="inp" id="sstat">${['Aktif', 'Lulus', 'Pindah'].map(function (x) { return html`<option ${s.status === x ? 'selected' : ''}>${x}</option>`; })}</select><button type="button" class="btn sec" data-s style="flex:none">Simpan</button></div><span class="hint">Status Pindah memerlukan saldo Rp 0.</span><span class="err" id="serr" role="alert"></span></div>` : ''}`, { noFocus: true });
+      <div class="field"><label for="sstat">Ubah status siswa</label><div class="row" style="gap:8px"><select class="inp" id="sstat">${['Aktif', 'Lulus', 'Pindah'].map(function (x) { return html`<option ${s.status === x ? 'selected' : ''}>${x}</option>`; })}</select><button type="button" class="btn sec" data-s style="flex:none">Simpan</button></div><span class="hint">Status Pindah memerlukan saldo Rp 0.</span><span class="err" id="serr" role="alert"></span></div>
+      <div class="field" style="border-top:1px solid var(--line);padding-top:12px"><button type="button" class="btn danger block" data-h>${raw(ic('trash-2', 18))}Hapus siswa</button><span class="hint">Saldo harus Rp 0. Siswa yang sudah punya riwayat diarsipkan (riwayat keuangan tetap utuh); yang belum dihapus permanen.</span></div>` : ''}`, { noFocus: true });
     sh.el.addEventListener('click', function (e) {
+      if (e.target.closest('[data-lihatpin]')) { lihatPin(s, sh, e.target.closest('[data-lihatpin]')); return; }
+      if (e.target.closest('[data-h]')) { sh.close(); hapusSiswa(s); return; }
       if (e.target.closest('[data-e]')) { sh.close(); formSiswa(s); }
       else if (e.target.closest('[data-p]')) {
         CP.confirm({ title: (s.pin ? 'Reset PIN' : 'Buat PIN') + ' ' + s.nama + '?', body: s.pin ? 'PIN lama tidak berlaku lagi dan sesi orang tua akan berakhir.' : 'PIN baru akan dibuat acak.', yes: 'Lanjut' }).then(function (y) {
@@ -68,6 +71,66 @@
     });
   };
   CP.act.sbaru = function () { formSiswa(null); };
+
+  /* ---------- PIN terlihat (khusus bendahara; tiap pembukaan dicatat di Log Audit) ---------- */
+  function pinBaris(s) {
+    if (!isB()) return s.pin ? 'Sudah dibuat' : 'Belum dibuat';
+    if (s.pinLihat === 'ada') return html`<button type="button" class="btn sm sec" data-lihatpin style="min-height:36px">${raw(ic('eye', 16))}Lihat PIN</button>`;
+    if (s.pinLihat === 'diganti') return html`<span class="muted small">Sudah diganti orang tua — tidak dapat dilihat. Reset bila lupa.</span>`;
+    if (s.pinLihat === 'belum') return html`<span class="muted small">Dibuat sebelum fitur ini. Reset PIN sekali agar bisa dilihat.</span>`;
+    return 'Belum dibuat';
+  }
+  function lihatPin(s, sh, btn) {
+    CP.busy(btn, true);
+    CP.call('pinLihat', { nis: s.nis }).then(function (d) {
+      var box = $('#spinbox', sh.el); if (!box) return;
+      if (!d.pin) { box.innerHTML = CP.str(html`<span class="muted small">PIN tidak tersedia. Reset PIN bila perlu.</span>`); return; }
+      var t;
+      function tutup() { clearTimeout(t); var b = $('#spinbox', sh.el); if (b) b.innerHTML = CP.str(pinBaris(s)); }
+      box.innerHTML = CP.str(html`<span class="row" style="gap:8px;justify-content:flex-end;flex-wrap:wrap"><b class="tnum" style="font-family:ui-monospace,Menlo,monospace;font-size:22px;letter-spacing:.12em">${d.pin}</b><button type="button" class="btn sm sec" data-cp style="min-height:36px" aria-label="Salin PIN">${raw(ic('copy', 16))}Salin</button><button type="button" class="btn sm sec" data-hide style="min-height:36px" aria-label="Sembunyikan PIN">${raw(ic('eye-off', 16))}</button></span><span class="small muted" style="display:block;text-align:right">Tersembunyi otomatis dalam 30 dtk</span>`);
+      t = setTimeout(tutup, 30000);
+      $('[data-hide]', box).addEventListener('click', function (e) { e.stopPropagation(); tutup(); });
+      $('[data-cp]', box).addEventListener('click', function (e) {
+        e.stopPropagation();
+        var done = function () { CP.toast('PIN disalin'); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(d.pin).then(done, function () { CP.toast('Tidak bisa menyalin. Catat manual.', 'err'); }); else CP.toast('Tidak bisa menyalin. Catat manual.', 'err');
+      });
+    }).catch(function (er) { CP.busy(btn, false); CP.toast(CP.errMsg(er), 'err'); });
+  }
+  CP.act.sdaftarpin = function () {
+    var kls = CP.kelasList(), sh = CP.sheet('Lihat PIN orang tua', html`<div class="note warn">${raw(ic('lock', 18))}<span>Daftar ini berisi PIN. Jangan dibagikan sembarangan. Setiap pembukaan dicatat di Log Audit. PIN yang sudah diganti orang tua tidak bisa dilihat.</span></div>
+      <div class="field"><label for="pdk">Kelas</label><select class="inp" id="pdk">${kls.map(function (k) { return html`<option>${k}</option>`; })}<option value="">Semua kelas</option></select></div>
+      <div id="pdbox"><button type="button" class="btn block" data-go>${raw(ic('eye', 18))}Tampilkan PIN</button></div>`);
+    $('[data-go]', sh.el).addEventListener('click', function (e) {
+      var btn = e.currentTarget, k = $('#pdk', sh.el).value; CP.busy(btn, true);
+      CP.call('pinDaftar', { kelas: k }).then(function (d) {
+        var ada = d.daftar.filter(function (x) { return x.pin; });
+        $('#pdbox', sh.el).innerHTML = CP.str(html`<div class="tbl-wrap" style="max-height:40vh;overflow:auto"><table class="tbl" style="min-width:420px"><thead><tr><th>Kelas</th><th>Siswa</th><th>NIS</th><th>PIN</th></tr></thead><tbody>${d.daftar.map(function (x) { return html`<tr><td>${x.kelas}</td><td>${x.nama}</td><td>${x.nis}</td><td class="tnum">${x.pin ? html`<b style="letter-spacing:.1em">${x.pin}</b>` : html`<span class="small muted">${x.status === 'diganti' ? 'diganti ortu' : x.status === 'kosong' ? 'belum dibuat' : 'perlu reset'}</span>`}</td></tr>`; })}</tbody></table></div>
+          <p class="small muted">${ada.length} dari ${d.daftar.length} siswa PIN-nya dapat dilihat.</p>
+          <div class="actions"><button type="button" class="btn sec" data-csv ${ada.length ? '' : 'disabled'}>${raw(ic('download', 18))}Unduh CSV</button><button type="button" class="btn" data-pr ${ada.length ? '' : 'disabled'}>${raw(ic('printer', 18))}Cetak / PDF</button></div>`);
+        $('#pdbox [data-pr]', sh.el).addEventListener('click', function () { CP.print(pinSlips(ada)); });
+        $('#pdbox [data-csv]', sh.el).addEventListener('click', function () { CP.download('daftar-pin.csv', CP.csv([['Kelas', 'Nama', 'NIS', 'PIN']].concat(ada.map(function (x) { return [x.kelas, x.nama, x.nis, x.pin]; }))), 'text/csv;charset=utf-8'); });
+      }).catch(function (er) { CP.busy(btn, false); CP.toast(CP.errMsg(er), 'err'); });
+    });
+  };
+
+  /* ---------- Hapus siswa ---------- */
+  function hapusSiswa(s) {
+    var reqId = CP.reqId();
+    var sh = CP.sheet('Hapus siswa?', html`<div class="mint-box"><dl class="kv"><dt>Siswa</dt><dd>${s.nama}</dd><dt>NIS / Kelas</dt><dd>${s.nis} • ${s.kelas}</dd><dt>Saldo</dt><dd class="tnum ${s.saldo ? 'neg' : ''}">${CP.rp(s.saldo)}</dd></dl></div>
+      ${s.saldo ? html`<div class="note err">${raw(ic('triangle-alert', 18))}<span>Saldo masih ${CP.rp(s.saldo)}. Selesaikan dulu lewat penarikan (menu Transaksi) sebelum menghapus.</span></div>` : html`<div class="note warn">${raw(ic('triangle-alert', 18))}<span>Orang tua tidak bisa masuk lagi. Siswa yang sudah punya riwayat transaksi <b>diarsipkan</b> (laporan lama tetap benar); siswa tanpa riwayat <b>dihapus permanen</b>. Pengajuan yang menunggu otomatis ditolak.</span></div>`}
+      <form class="form" id="hf" novalidate><div class="field"><label for="hk">Ketik <b>HAPUS</b> untuk konfirmasi</label><input class="inp" id="hk" autocomplete="off" autocapitalize="characters" placeholder="HAPUS"></div><span class="err" id="he" role="alert"></span>
+      <div class="actions"><button type="button" class="btn sec" data-close>Batal</button><button type="submit" class="btn solid-danger" ${s.saldo ? 'disabled' : ''}>${raw(ic('trash-2', 18))}Hapus siswa</button></div></form>`);
+    $('#hf', sh.el).addEventListener('submit', function (e) {
+      e.preventDefault(); var er = $('#he', sh.el);
+      if ($('#hk', sh.el).value.trim().toUpperCase() !== 'HAPUS') { er.textContent = 'Ketik persis: HAPUS'; return; }
+      var btn = $('button[type=submit]', sh.el); CP.busy(btn, true); er.textContent = '';
+      CP.write('siswaHapus', { nis: s.nis, reqId: reqId }).then(function (d) {
+        sh.close(); CP.toast(d.mode === 'arsip' ? s.nama + ' diarsipkan' + (d.pengajuanDitolak ? ' • ' + d.pengajuanDitolak + ' pengajuan ditolak' : '') : s.nama + ' dihapus permanen');
+        CP.bumpEpoch(); CP.clearCache(); return CP.refresh(true).then(function () { CP.rerender(); });
+      }).catch(function (e2) { CP.busy(btn, false); er.textContent = CP.errMsg(e2); });
+    });
+  }
   function formSiswa(s) {
     var edit = !!s;
     var sh = CP.sheet(edit ? 'Ubah data siswa' : 'Tambah siswa', html`<form class="form" id="sf" novalidate>
@@ -178,11 +241,12 @@
   var KR = '';
   CP.views.kas = {
     narrow: true,
-    update: function () { var r = $('#kriw'); if (r) r.innerHTML = CP.str(kasRiwayat(CP.D().kas.riwayat)); var h = $('#kasaldo'); if (h) h.textContent = CP.rp(CP.D().kas.saldoSistem); },
+    update: function () { var r = $('#kriw'); if (r) r.innerHTML = CP.str(kasRiwayat(CP.D().kas.riwayat)); var h = $('#kasaldo'); if (h) h.textContent = CP.rp(CP.D().kas.seharusnya); var a = $('#kasis'); if (a) a.textContent = CP.rp(CP.D().kas.saldoSistem); var w = $('#kawali'); if (w) w.textContent = '− ' + CP.rp(CP.D().kas.diWali); },
     render: function () {
       var d = CP.D(), k = d.kas, b = isB();
-      return html`<div class="hero"><div class="lbl">${raw(ic('scale', 18))}Saldo menurut sistem</div><div class="big" id="kasaldo">${CP.rp(k.saldoSistem)}</div><div class="sub">Jumlah tabungan seluruh siswa. Bandingkan dengan uang fisik di tangan bendahara.</div></div>
-        ${b ? html`<form class="card pad-lg form" id="kf" novalidate><h2>Cek uang fisik</h2><div class="field"><label for="kfis">Uang fisik yang dihitung</label><div class="rp-inp"><b>Rp</b><input id="kfis" inputmode="numeric" placeholder="0" autocomplete="off"></div></div><div class="field"><label for="kcat">Catatan (opsional)</label><input class="inp" id="kcat" maxlength="200" placeholder="Contoh: dihitung bersama wali kelas"></div><span class="err" id="ke" role="alert"></span><div id="kres">${raw(KR)}</div><button class="btn block" type="submit">Bandingkan & catat</button></form>` : ''}
+      return html`<div class="hero"><div class="lbl">${raw(ic('scale', 18))}Uang yang seharusnya ada di bendahara</div><div class="big" id="kasaldo">${CP.rp(k.seharusnya)}</div><div class="sub">Saldo seluruh siswa dikurangi setoran yang masih di tangan wali kelas. Bandingkan dengan uang fisik.</div></div>
+        <div class="card"><dl class="kv"><dt>Saldo seluruh siswa</dt><dd class="tnum" id="kasis">${CP.rp(k.saldoSistem)}</dd><dt>Masih di tangan wali kelas</dt><dd class="tnum" id="kawali">− ${CP.rp(k.diWali)}</dd><dt>Seharusnya di bendahara</dt><dd class="tnum"><b>${CP.rp(k.seharusnya)}</b></dd></dl>${k.diWali ? html`<a class="link small" href="#/serah" style="display:inline-block;margin-top:8px">Lihat serah terima wali kelas →</a>` : ''}</div>
+        ${b ? html`<form class="card pad-lg form" id="kf" novalidate><h2>Cek uang fisik</h2><div class="field"><label for="kfis">Uang fisik yang dihitung (di tangan bendahara)</label><div class="rp-inp"><b>Rp</b><input id="kfis" inputmode="numeric" placeholder="0" autocomplete="off"></div></div><div class="field"><label for="kcat">Catatan (opsional)</label><input class="inp" id="kcat" maxlength="200" placeholder="Contoh: dihitung bersama wali kelas"></div><span class="err" id="ke" role="alert"></span><div id="kres">${raw(KR)}</div><button class="btn block" type="submit">Bandingkan & catat</button></form>` : ''}
         <div class="sec-h"><h2>Riwayat Pencocokan</h2><span class="small muted">${k.riwayat.length} terakhir</span></div><div id="kriw">${kasRiwayat(k.riwayat)}</div>
         ${b ? html`<div class="card"><h2>Periksa saldo siswa</h2><p class="small muted" style="margin:4px 0 12px">Mencocokkan saldo tiap siswa dengan buku besar transaksi untuk memastikan tidak ada selisih.</p><div id="vres"></div><button type="button" class="btn sec block" data-act="kvalid">${raw(ic('shield-check', 18))}Periksa sekarang</button></div>` : ''}`;
     },
@@ -195,7 +259,7 @@
         var btn = $('button[type=submit]', f); CP.busy(btn, true); er.textContent = '';
         CP.write('kasCek', { uangFisik: fis, catatan: $('#kcat', f).value.trim() }).then(function (d) {
           CP.busy(btn, false); var b = d.baris, tone = d.status === 'Sesuai' ? 'ok' : 'err';
-          KR = CP.str(html`<div class="note ${d.status === 'Sesuai' ? '' : 'warn'}">${raw(ic(d.status === 'Sesuai' ? 'circle-check' : 'triangle-alert', 20))}<div><b>${d.status === 'Sesuai' ? 'Kas sesuai' : d.status === 'Kurang' ? 'Uang fisik kurang ' + CP.rp(-b.selisih) : 'Uang fisik lebih ' + CP.rp(b.selisih)}</b><div class="small">Sistem ${CP.rp(b.sistem)} • Fisik ${CP.rp(b.fisik)}</div></div></div>`); $('#kres', f).innerHTML = KR;
+          KR = CP.str(html`<div class="note ${d.status === 'Sesuai' ? '' : 'warn'}">${raw(ic(d.status === 'Sesuai' ? 'circle-check' : 'triangle-alert', 20))}<div><b>${d.status === 'Sesuai' ? 'Kas sesuai' : d.status === 'Kurang' ? 'Uang fisik kurang ' + CP.rp(-b.selisih) : 'Uang fisik lebih ' + CP.rp(b.selisih)}</b><div class="small">Seharusnya ${CP.rp(b.sistem)} • Fisik ${CP.rp(b.fisik)}${d.diWali ? ' • di wali kelas ' + CP.rp(d.diWali) : ''}</div></div></div>`); $('#kres', f).innerHTML = KR;
           CP.bumpEpoch(); CP.refresh(true).then(function () { var r = $('#kriw'); if (r) r.innerHTML = CP.str(kasRiwayat(CP.D().kas.riwayat)); });
         }).catch(function (e2) { CP.busy(btn, false); er.textContent = CP.errMsg(e2); });
       });
@@ -203,7 +267,7 @@
   };
   function kasRiwayat(r) {
     if (!r.length) return html`<div class="empty card"><b>Belum ada pencocokan kas</b></div>`;
-    return html`<div class="list">${r.map(function (x) { var s = x.selisih; return html`<div class="item" style="align-items:flex-start"><span class="ibox ${s === 0 ? 'in' : 'warn'}">${raw(ic(s === 0 ? 'circle-check' : 'triangle-alert', 22))}</span><span class="grow"><b style="display:block">${CP.waktu(x.tgl)}</b><span class="small muted" style="display:block">Sistem ${CP.rp(x.sistem)} • Fisik ${CP.rp(x.fisik)}</span>${x.catatan ? html`<span class="small" style="display:block">${x.catatan}</span>` : ''}</span><span style="text-align:right">${CP.statusPill(s === 0 ? 'Sesuai' : s < 0 ? 'Kurang' : 'Lebih')}${s !== 0 ? html`<b class="tnum small" style="display:block;margin-top:4px">${s > 0 ? '+' : '−'}${CP.rp(Math.abs(s))}</b>` : ''}</span></div>`; })}</div>`;
+    return html`<div class="list">${r.map(function (x) { var s = x.selisih; return html`<div class="item" style="align-items:flex-start"><span class="ibox ${s === 0 ? 'in' : 'warn'}">${raw(ic(s === 0 ? 'circle-check' : 'triangle-alert', 22))}</span><span class="grow"><b style="display:block">${CP.waktu(x.tgl)}</b><span class="small muted" style="display:block">Seharusnya ${CP.rp(x.sistem)} • Fisik ${CP.rp(x.fisik)}</span>${x.catatan ? html`<span class="small" style="display:block">${x.catatan}</span>` : ''}</span><span style="text-align:right">${CP.statusPill(s === 0 ? 'Sesuai' : s < 0 ? 'Kurang' : 'Lebih')}${s !== 0 ? html`<b class="tnum small" style="display:block;margin-top:4px">${s > 0 ? '+' : '−'}${CP.rp(Math.abs(s))}</b>` : ''}</span></div>`; })}</div>`;
   }
   CP.act.kvalid = function (el) {
     CP.busy(el, true);
@@ -296,15 +360,16 @@
   }
   function kPaint() {
     var d = KN.data, r = d.rencana, box = $('#kbody'); if (!box) return;
-    var baru = d.terakhir && CP.addDays(d.terakhir, 60) > CP.today();
+    var baru = d.terakhir && CP.addDays(d.terakhir, 60) > CP.today(), tertahan = d.serahBelumSelesai || 0;
     box.innerHTML = CP.str(html`<div class="note warn">${raw(ic('triangle-alert', 20))}<span>Lakukan <b>sekali setahun</b>, setelah tahun ajaran berakhir. Riwayat transaksi dan saldo tetap utuh; hanya kelas dan tahun ajaran yang berubah. ${d.terakhir ? 'Terakhir dijalankan: ' + CP.tgl(d.terakhir) + '.' : ''}</span></div>
       <div class="card"><h2 style="margin-bottom:10px">Rencana perpindahan</h2>${r.perKelas.length ? html`<div class="tbl-wrap"><table class="tbl" style="min-width:300px"><thead><tr><th>Dari kelas</th><th>Menjadi</th><th class="r">Siswa</th></tr></thead><tbody>${r.perKelas.map(function (x) { return html`<tr><td><b>${x.dari}</b></td><td>${x.ke === 'Lulus' ? html`<span class="pill proc">Lulus</span>` : x.ke}</td><td class="r">${x.jumlah}</td></tr>`; })}</tbody></table></div>` : html`<div class="empty"><b>Tidak ada siswa aktif</b></div>`}
         <dl class="kv" style="margin-top:12px"><dt>Siswa lulus (kelas 6)</dt><dd>${r.lulus}</dd>${r.lulusDenganSaldo ? html`<dt>Lulus masih bersaldo</dt><dd class="neg">${r.lulusDenganSaldo} siswa • ${CP.rp(r.saldoLulus)}</dd>` : ''}${r.tidakDiproses ? html`<dt>Kelas tak dikenali</dt><dd>${r.tidakDiproses}</dd>` : ''}</dl>
         ${r.lulusDenganSaldo ? html`<div class="note err" style="margin-top:12px">${raw(ic('info', 18))}<span>Ada siswa lulus yang masih punya saldo. Selesaikan penarikan saldo mereka agar kas tidak tertahan.</span></div>` : ''}
         ${r.kelasPenuh && r.kelasPenuh.length ? html`<div class="note err" style="margin-top:12px">${raw(ic('triangle-alert', 18))}<span>Kelas tujuan melebihi batas siswa: ${r.kelasPenuh.join(', ')}. Ubah batas di Pengaturan atau pindahkan siswa dulu.</span></div>` : ''}</div>
+      ${tertahan ? html`<div class="note err">${raw(ic('hand-coins', 18))}<span>Masih ada setoran wali kelas <b>${CP.rp(tertahan)}</b> yang belum diserahkan/dikonfirmasi. Selesaikan di menu <a class="link" href="#/serah">Serah Terima</a> dulu agar uang tidak tertukar kelas.</span></div>` : ''}
       <form class="card form" id="kform" novalidate><h2>Jalankan kenaikan kelas</h2><div class="field"><label for="kkonf">Ketik <b>NAIK KELAS</b> untuk konfirmasi</label><input class="inp" id="kkonf" autocomplete="off" autocapitalize="characters" placeholder="NAIK KELAS"></div>
         ${baru ? html`<label class="row" style="gap:10px;min-height:44px"><input type="checkbox" id="kpaksa" style="width:20px;height:20px;accent-color:var(--primary)"><span>Saya yakin mengulang (baru dijalankan ${CP.tgl(d.terakhir)})</span></label>` : ''}
-        <span class="err" id="ke" role="alert"></span><button type="submit" class="btn solid-danger block">${raw(ic('trending-up', 18))}Naikkan kelas sekarang</button></form>`);
+        <span class="err" id="ke" role="alert"></span><button type="submit" class="btn solid-danger block" ${tertahan ? 'disabled' : ''}>${raw(ic('trending-up', 18))}Naikkan kelas sekarang</button></form>`);
     $('#kform').addEventListener('submit', function (e) {
       e.preventDefault(); var er = $('#ke');
       if ($('#kkonf').value.trim() !== 'NAIK KELAS') { er.textContent = 'Ketik persis: NAIK KELAS'; return; }
@@ -318,7 +383,7 @@
 
   /* ---------- Log Audit ---------- */
   var LG = { items: [], page: 1, lagi: false, q: '' };
-  var AKSI = { KOREKSI_TRX: 'Koreksi transaksi', SETORAN_KELAS: 'Setoran kelas', TRX_MANUAL: 'Transaksi manual', AJUKAN_TARIK: 'Pengajuan penarikan', SETUJUI_TARIK: 'Persetujuan penarikan', TOLAK_TARIK: 'Penolakan penarikan', TAMBAH_SISWA: 'Tambah siswa', UBAH_SISWA: 'Ubah siswa', IMPOR_SISWA: 'Impor siswa', PENCOCOKAN_KAS: 'Pencocokan kas', NAIK_KELAS: 'Kenaikan kelas', CADANGAN_MANUAL: 'Cadangan manual' };
+  var AKSI = { KOREKSI_TRX: 'Koreksi transaksi', SETORAN_KELAS: 'Setoran kelas', TRX_MANUAL: 'Transaksi manual', AJUKAN_TARIK: 'Pengajuan penarikan', SETUJUI_TARIK: 'Persetujuan penarikan', TOLAK_TARIK: 'Penolakan penarikan', TAMBAH_SISWA: 'Tambah siswa', UBAH_SISWA: 'Ubah siswa', IMPOR_SISWA: 'Impor siswa', PENCOCOKAN_KAS: 'Pencocokan kas', NAIK_KELAS: 'Kenaikan kelas', CADANGAN_MANUAL: 'Cadangan manual', EDIT_TRX: 'Ubah nominal transaksi', HAPUS_SISWA: 'Hapus siswa', LIHAT_PIN: 'Lihat PIN siswa', LIHAT_DAFTAR_PIN: 'Lihat daftar PIN', SERAH_AJUKAN: 'Serahkan setoran wali', SERAH_BATAL: 'Batalkan penyerahan', SERAH_TERIMA: 'Konfirmasi serah terima', SERAH_KEMBALIKAN: 'Kembalikan penyerahan' };
   function logRows() {
     var q = LG.q.toLowerCase(), l = LG.items.filter(function (x) { return !q || (x.aksi + ' ' + x.oleh + ' ' + x.sesudah + ' ' + (AKSI[x.aksi] || '')).toLowerCase().indexOf(q) > -1; });
     if (!l.length) return html`<div class="empty card"><b>Tidak ada catatan</b></div>`;

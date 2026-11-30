@@ -149,6 +149,7 @@
       CP.call('sync', {}, { quiet: true }).then(function (s) {
         if (s.ver !== CP.ver || (CP.boot && s.hari !== CP.boot.hari)) return CP.refresh();
         if (typeof s.menunggu === 'number') CP.emit('menunggu', s.menunggu);
+        if (typeof s.serah === 'number') CP.emit('serah', s.serah);
       }).catch(function () {});
     }
     schedule();

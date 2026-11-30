@@ -127,5 +127,5 @@
   };
 
   CP.errMsg = function (e) { return e && e.message ? e.message : 'Terjadi kesalahan. Coba lagi.'; };
-  CP.statusPill = function (s) { var m = { Menunggu: 'wait', Disetujui: 'ok', Ditolak: 'no', Aktif: 'ok', Lulus: 'proc', Pindah: 'draft', Nonaktif: 'draft', Sesuai: 'ok', Kurang: 'no', Lebih: 'amber' }; return CP.html`<span class="pill ${m[s] || 'draft'}">${s}</span>`; };
+  CP.statusPill = function (s) { var m = { Menunggu: 'wait', Disetujui: 'ok', Ditolak: 'no', Aktif: 'ok', Lulus: 'proc', Pindah: 'draft', Nonaktif: 'draft', Sesuai: 'ok', Kurang: 'no', Lebih: 'amber', 'Menunggu Konfirmasi': 'wait', Dikonfirmasi: 'ok', Dikembalikan: 'no', Dibatalkan: 'draft', Dihapus: 'draft' }; return CP.html`<span class="pill ${m[s] || 'draft'}">${s}</span>`; };
 })();

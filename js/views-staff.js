@@ -37,6 +37,7 @@
               <div class="legend">${komp.slice().reverse().map(function (k, i) { var ix = 5 - i; return html`<div><i style="background:${COL[ix]}"></i>Kelas ${k.kelas}<b>${kt > 0 ? Math.round(k.total / kt * 100) : 0}%</b></div>`; })}</div></div>${kt === 0 ? html`<p class="small muted center" style="margin-top:8px">Belum ada setoran pada periode ini.</p>` : ''}</div>
         </div>
         <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">
+          ${role === 'bendahara' && CP.serahCount() ? html`<div class="card"><div class="row" style="gap:12px;margin-bottom:12px"><span class="ibox warn">${raw(ic('hand-coins', 22))}</span><h2 class="grow">Serah Terima Menunggu</h2><span class="pill amber">${CP.serahCount()} Penyerahan</span></div><p class="muted small">Wali kelas menyerahkan uang setoran. Hitung uangnya lalu konfirmasi di sistem.</p><a class="btn block" href="#/serah" style="margin-top:12px">Konfirmasi Sekarang${raw(ic('arrow-right', 18))}</a></div>` : ''}
           ${d.menunggu && role !== 'walikelas' ? html`<div class="card"><div class="row" style="gap:12px;margin-bottom:12px"><span class="ibox warn">${raw(ic('clipboard-list', 22))}</span><h2 class="grow">Menunggu Persetujuan</h2><span class="pill amber">${d.menunggu.jumlah} Pengajuan</span></div>
             ${d.menunggu.jumlah ? html`<p class="muted small">Ada ${d.menunggu.jumlah} pengajuan penarikan senilai ${CP.rp(d.menunggu.total)} yang menunggu keputusan.</p><div class="list" style="margin:12px 0">${d.menunggu.teratas.map(function (m) { return html`<div class="mint-box row"><span class="grow"><b class="clip" style="display:block">${m.nama} • ${m.kelas}</b><span class="small muted clip" style="display:block">${m.alasan || 'Tanpa alasan'}</span></span><b class="tnum">${CP.rp(m.nominal)}</b></div>`; })}</div>` : html`<div class="empty"><span class="ibox">${raw(ic('circle-check', 24))}</span><b>Semua sudah diproses</b><span class="small">Tidak ada pengajuan yang menunggu.</span></div>`}
             ${role === 'bendahara' ? html`<a class="btn block" href="#/persetujuan">Tinjau Sekarang${raw(ic('arrow-right', 18))}</a>` : ''}</div>` : ''}
@@ -76,6 +77,12 @@
   function totals() { var n = 0, t = 0; for (var k in ST.vals) if (ST.vals[k] > 0) { n++; t += ST.vals[k]; } return { n: n, t: t }; }
   function rekapInfo() { var m = {}; ((CP.boot.wali && CP.boot.wali.rekap) || []).forEach(function (r) { m[r.nis] = r.terakhir; }); return m; }
 
+  /* pengingat uang yang masih di tangan wali kelas (belum dikonfirmasi bendahara) */
+  function serahBanner(k) {
+    var sr = (CP.boot.wali && CP.boot.wali.serah) || { tangan: [] }, t = sr.tangan.filter(function (x) { return x.kelas === k; })[0];
+    if (!t || (t.siap.total <= 0 && t.tunggu.total <= 0)) return '';
+    return html`<a class="card row" href="#/serah" style="gap:12px;text-decoration:none;color:inherit;background:var(--mint)"><span class="ibox warn">${raw(ic('hand-coins', 22))}</span><span class="grow"><b style="display:block">${t.siap.total > 0 ? CP.rp(t.siap.total) + ' belum diserahkan ke bendahara' : 'Menunggu konfirmasi bendahara'}</b><span class="small muted">${t.tunggu.total > 0 ? CP.rp(t.tunggu.total) + ' sedang menunggu konfirmasi • ' : ''}Ketuk untuk membuka Serah Terima</span></span>${raw(ic('chevron-right', 20))}</a>`;
+  }
   CP.views.setoran = {
     live: true,
     render: function () {
@@ -86,6 +93,7 @@
       return html`<div class="row wrap" style="gap:12px"><span class="ibox" style="width:52px;height:52px">${raw(ic('graduation-cap', 26))}</span><div class="grow"><h1>${opsi.length > 1 ? html`<select class="inp" id="sk" aria-label="Pilih kelas" style="width:auto;min-height:44px;font-weight:700;font-size:20px;padding-top:0;padding-bottom:0">${opsi.map(function (k) { return html`<option ${k === ST.kelas ? 'selected' : ''}>Kelas ${k}</option>`; })}</select>` : 'Kelas ' + ST.kelas}</h1><div class="small muted">Setoran tabungan • ${sis.length} siswa aktif</div></div>
           <div class="inp-wrap" style="min-width:170px"><input class="inp" id="st" type="date" max="${today}" value="${ST.tanggal}" aria-label="Tanggal setoran" style="padding-left:14px"></div></div>
         <div class="hero" style="padding:16px 20px"><div class="row between wrap"><div><div class="lbl" style="font-size:13px">Total Setoran ${ST.tanggal === today ? 'Hari Ini' : CP.tgl(ST.tanggal)}</div><div class="big" id="stot" style="margin-top:2px">${CP.rp(tt.t)}</div></div><span class="pill" style="background:rgba(147,244,184,.95);color:#00522f" id="scnt">${raw(ic('trending-up', 14))}${tt.n} Siswa</span></div></div>
+        ${CP.role() === 'walikelas' ? serahBanner(ST.kelas) : ''}
         <div class="row between wrap"><h2>Daftar Siswa</h2><span class="small muted">Ketuk nominal cepat atau isi manual</span></div>
         <div class="grid" id="slist" style="gap:12px">${sis.length ? sis.map(function (s, i) { return row(s, i, last[s.nis]); }) : html`<div class="empty card"><span class="ibox">${raw(ic('users', 24))}</span><b>Belum ada siswa aktif di kelas ini</b></div>`}</div>
         <div style="height:84px" aria-hidden="true"></div>
@@ -149,15 +157,18 @@
   /* ---------- Persetujuan ---------- */
   var PT = { tab: 'Menunggu', q: '' };
   function pList() { return CP.boot.admin.pengajuan; }
+  function minimal() { return +((CP.boot.sekolah && CP.boot.sekolah.saldo_minimal) || 0); }
+  function kurang(p) { return p.nominal > p.saldo || p.saldo - p.nominal < minimal(); }
   function pCards() {
     var q = PT.q.toLowerCase(), list = pList().filter(function (p) { return p.status === PT.tab && (!q || (p.nama + ' ' + p.kelas + ' ' + p.alasan).toLowerCase().indexOf(q) > -1); });
     if (!list.length) return html`<div class="empty card" style="grid-column:1/-1"><span class="ibox">${raw(ic('circle-check', 24))}</span><b>${PT.tab === 'Menunggu' ? 'Tidak ada pengajuan menunggu' : 'Tidak ada data'}</b><span class="small">${PT.q ? 'Coba kata kunci lain.' : ''}</span></div>`;
     return list.map(function (p) {
       return html`<div class="card" data-p="${p.id}" style="display:flex;flex-direction:column;gap:12px"><div class="row"><span class="av sq" style="width:48px;height:48px">${CP.initials(p.panggilan)}</span><div class="grow" style="min-width:0"><b class="clip" style="display:block">${p.nama}</b><span class="small muted clip" style="display:block">Kelas ${p.kelas} • Wali: ${p.ortu || '—'}</span></div>${CP.statusPill(p.status)}</div>
         <div class="mint-box"><div class="row between small muted"><span>Nominal Penarikan</span><span>${CP.waktu(p.tgl)}</span></div><div style="font-size:26px;font-weight:700;letter-spacing:-.02em" class="tnum">${CP.rp(p.nominal)}</div><div class="row small" style="gap:8px;margin-top:4px">${raw(ic('file-text', 16))}<span class="clip">${p.alasan || 'Tanpa alasan'}</span></div></div>
-        <div class="small">Saldo saat ini: <b class="tnum">${CP.rp(p.saldo)}</b>${p.status !== 'Menunggu' && p.oleh ? html` • oleh ${p.oleh}` : ''}</div>
+        <div class="small">Saldo saat ini: <b class="tnum">${CP.rp(p.saldo)}</b>${p.status !== 'Menunggu' && p.oleh ? html` • oleh ${p.oleh}${p.tglProses ? ', ' + CP.waktu(p.tglProses) : ''}` : ''}</div>
+        ${p.status === 'Menunggu' && kurang(p) ? html`<div class="note warn">${raw(ic('triangle-alert', 16))}<span>${p.nominal > p.saldo ? 'Saldo sekarang lebih kecil dari pengajuan.' : 'Setelah penarikan, saldo di bawah batas minimal ' + CP.rp(minimal()) + '.'} Pengajuan ini tidak dapat disetujui — tolak dan minta orang tua mengajukan ulang.</span></div>` : ''}
         ${p.status === 'Ditolak' && p.catatan ? html`<div class="note err">${raw(ic('info', 16))}<span>${p.catatan}</span></div>` : ''}
-        ${p.status === 'Menunggu' ? html`<div class="actions" style="margin-top:auto"><button type="button" class="btn danger" data-act="ptolak" data-id="${p.id}">${raw(ic('x', 18))}Tolak</button><button type="button" class="btn" data-act="psetuju" data-id="${p.id}">${raw(ic('check', 18))}Setujui</button></div>` : ''}</div>`;
+        ${p.status === 'Menunggu' ? html`<div class="actions" style="margin-top:auto"><button type="button" class="btn danger" data-act="ptolak" data-id="${p.id}">${raw(ic('x', 18))}Tolak</button><button type="button" class="btn" data-act="psetuju" data-id="${p.id}" ${kurang(p) ? 'disabled' : ''}>${raw(ic('check', 18))}Setujui</button></div>` : ''}</div>`;
     });
   }
   CP.views.persetujuan = {
@@ -176,26 +187,39 @@
     update: function () { if (!$('.scrim')) CP.rerender(); }
   };
   CP.act.ptab = function (el) { PT.tab = el.dataset.v; CP.rerender(); };
-  function proses(p, aksi, catatan, sh) {
-    var prev = p.status, tgt = aksi === 'setujui' ? 'Disetujui' : 'Ditolak', prevCat = p.catatan;
-    p.status = tgt; if (catatan) p.catatan = catatan; p.oleh = CP.sess.me.id;
-    var a = CP.boot.admin.siswa.filter(function (s) { return s.nis === p.nis; })[0], oldSaldo = a && a.saldo;
-    if (aksi === 'setujui' && a) { a.saldo -= p.nominal; p.saldo = a.saldo; }
-    CP.rerender(); CP.updateChrome(); CP.toast(aksi === 'setujui' ? 'Penarikan disetujui' : 'Pengajuan ditolak');
-    CP.write('prosesPengajuan', { id: p.id, aksi: aksi, catatan: catatan || '' }).then(function () { CP.bumpEpoch(); return CP.refresh(true); }).catch(function (e) {
-      p.status = prev; p.catatan = prevCat; if (a) { a.saldo = oldSaldo; p.saldo = oldSaldo; }
-      CP.rerender(); CP.updateChrome(); CP.toast(CP.errMsg(e), 'err');
-    });
-  }
+  /* Persetujuan TIDAK lagi "pura-pura berhasil": tombol menunggu jawaban server; bila ditolak sistem (mis. saldo sudah berkurang),
+     pesannya tampil jelas di dalam lembar dan bendahara dapat langsung menolak pengajuan itu. */
   function byId(id) { return pList().filter(function (p) { return p.id === id; })[0]; }
+  function selesaiProses(sh, msg) { sh.close(); CP.toast(msg); CP.bumpEpoch(); return CP.refresh(true).then(function () { CP.rerender(); CP.updateChrome(); }); }
   CP.act.psetuju = function (el) {
     var p = byId(el.dataset.id); if (!p) return;
-    var sisa = p.saldo - p.nominal;
-    CP.confirm({ title: 'Setujui penarikan?', body: '', html: CP.str(html`<div class="mint-box"><dl class="kv"><dt>Siswa</dt><dd>${p.nama} (${p.kelas})</dd><dt>Nominal</dt><dd class="tnum">${CP.rp(p.nominal)}</dd><dt>Saldo sekarang</dt><dd class="tnum">${CP.rp(p.saldo)}</dd><dt>Saldo sesudah</dt><dd class="tnum">${CP.rp(sisa)}</dd></dl></div>${sisa < 0 ? html`<div class="note err">${raw(ic('triangle-alert', 16))}<span>Saldo tidak mencukupi. Sistem akan menolak persetujuan ini.</span></div>` : ''}`), yes: 'Setujui' }).then(function (y) { if (y) proses(p, 'setujui'); });
+    var sisa = p.saldo - p.nominal, reqId = CP.reqId();
+    var sh = CP.sheet('Setujui penarikan?', html`<div class="mint-box"><dl class="kv"><dt>Siswa</dt><dd>${p.nama} (${p.kelas})</dd><dt>Nominal</dt><dd class="tnum"><b>${CP.rp(p.nominal)}</b></dd><dt>Saldo sekarang</dt><dd class="tnum">${CP.rp(p.saldo)}</dd><dt>Saldo sesudah</dt><dd class="tnum">${CP.rp(sisa)}</dd></dl></div>
+      <p class="small muted">Setelah disetujui, sistem mencatat penarikan dan kwitansi. Serahkan uang tunai kepada orang tua.</p>
+      <div id="pserr"></div><div class="actions"><button type="button" class="btn sec" data-close>Batal</button><button type="button" class="btn" data-go>${raw(ic('check', 18))}Ya, setujui</button></div>`);
+    $('[data-go]', sh.el).addEventListener('click', function (e) {
+      var btn = e.currentTarget; CP.busy(btn, true); $('#pserr', sh.el).innerHTML = '';
+      CP.write('prosesPengajuan', { id: p.id, aksi: 'setujui', reqId: reqId }).then(function () { return selesaiProses(sh, 'Penarikan disetujui'); }).catch(function (er) {
+        CP.busy(btn, false);
+        var tolakLagi = er.code === 'SALDO' || /Tolak pengajuan|tidak terdaftar|berstatus/.test(er.message || '');
+        $('#pserr', sh.el).innerHTML = CP.str(html`<div class="note err" style="margin-bottom:10px">${raw(ic('triangle-alert', 18))}<span>${CP.errMsg(er)}</span></div>${tolakLagi ? html`<button type="button" class="btn danger block" data-tolak style="margin-bottom:10px">${raw(ic('x', 18))}Tolak pengajuan ini</button>` : ''}`);
+        var tb = $('[data-tolak]', sh.el); if (tb) tb.addEventListener('click', function () { sh.close(); tolakSheet(p, 'Saldo tidak mencukupi / berubah sejak diajukan. Silakan ajukan ulang dengan nominal yang sesuai.'); });
+        CP.bumpEpoch(); CP.refresh(true).then(function () { /* kartu di belakang ikut memperlihatkan saldo terbaru */ if (!$('.scrim')) CP.rerender(); }).catch(function () { });
+      });
+    });
   };
-  CP.act.ptolak = function (el) {
-    var p = byId(el.dataset.id); if (!p) return;
-    var sh = CP.sheet('Tolak pengajuan', html`<p class="muted small">Pengajuan ${CP.rp(p.nominal)} dari ${p.nama} (${p.kelas}). Alasan akan terlihat oleh orang tua.</p><form class="form" id="tf" novalidate><div class="field"><label for="tc">Alasan penolakan (wajib)</label><textarea class="inp" id="tc" maxlength="200" placeholder="Contoh: tabungan masih dibutuhkan untuk biaya sekolah" autofocus></textarea><span class="err" id="tce" role="alert"></span></div><button class="btn solid-danger block" type="submit">Tolak pengajuan</button></form>`);
-    $('#tf', sh.el).addEventListener('submit', function (e) { e.preventDefault(); var c = $('#tc', sh.el).value.trim(); if (c.length < 3) { $('#tce', sh.el).textContent = 'Tulis alasan penolakan (minimal 3 huruf).'; return; } sh.close(); proses(p, 'tolak', c); });
-  };
+  function tolakSheet(p, prefill) {
+    var reqId = CP.reqId();
+    var sh = CP.sheet('Tolak pengajuan', html`<p class="muted small">Pengajuan ${CP.rp(p.nominal)} dari ${p.nama} (${p.kelas}). Alasan akan terlihat oleh orang tua.</p><form class="form" id="tf" novalidate><div class="field"><label for="tc">Alasan penolakan (wajib)</label><textarea class="inp" id="tc" maxlength="200" placeholder="Contoh: tabungan masih dibutuhkan untuk biaya sekolah" autofocus>${prefill || ''}</textarea><span class="err" id="tce" role="alert"></span></div><button class="btn solid-danger block" type="submit">Tolak pengajuan</button></form>`);
+    $('#tf', sh.el).addEventListener('submit', function (e) {
+      e.preventDefault(); var c = $('#tc', sh.el).value.trim(), er = $('#tce', sh.el), btn = $('button[type=submit]', sh.el);
+      if (c.length < 3) { er.textContent = 'Tulis alasan penolakan (minimal 3 huruf).'; return; }
+      CP.busy(btn, true); er.textContent = '';
+      CP.write('prosesPengajuan', { id: p.id, aksi: 'tolak', catatan: c, reqId: reqId }).then(function () { return selesaiProses(sh, 'Pengajuan ditolak'); }).catch(function (er2) {
+        CP.busy(btn, false); er.textContent = CP.errMsg(er2);
+        if (/sudah/i.test(CP.errMsg(er2))) { CP.bumpEpoch(); CP.refresh(true); }
+      });
+    });
+  }
+  CP.act.ptolak = function (el) { var p = byId(el.dataset.id); if (p) tolakSheet(p, ''); };
 })();

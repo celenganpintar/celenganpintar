@@ -3,13 +3,13 @@
   'use strict';
   var CP = window.CP, html = CP.html, raw = CP.raw, $ = CP.$, $$ = CP.$$, ic = window.ic;
   CP.views = {}; CP.act = {};
-  var APPV = '1.0.0';
+  var APPV = '1.1.0';
 
   var NAV = {
     orangtua: [['beranda', 'Beranda', 'house'], ['riwayat', 'Riwayat', 'receipt-text'], ['tarik', 'Tarik', 'wallet'], ['peringkat', 'Peringkat', 'chart-column'], ['profil', 'Profil', 'user']],
-    walikelas: [['setoran', 'Setoran', 'banknote'], ['dashboard', 'Rekap', 'layout-dashboard'], ['riwayat', 'Riwayat', 'receipt-text'], ['peringkat', 'Peringkat', 'chart-column'], ['profil', 'Profil', 'user']],
-    bendahara: [['dashboard', 'Dashboard', 'layout-dashboard'], ['setoran', 'Setoran', 'banknote'], ['persetujuan', 'Persetujuan', 'circle-check'], ['siswa', 'Siswa', 'graduation-cap'], ['riwayat', 'Transaksi', 'receipt-text'], ['kas', 'Pencocokan Kas', 'scale'], ['laporan', 'Laporan', 'chart-no-axes-column'], ['peringkat', 'Peringkat', 'trophy'], ['kenaikan', 'Kenaikan Kelas', 'trending-up'], ['log', 'Log Audit', 'history'], ['pengaturan', 'Pengaturan', 'settings'], ['profil', 'Profil', 'user']],
-    kepsek: [['dashboard', 'Dashboard', 'layout-dashboard'], ['riwayat', 'Transaksi', 'receipt-text'], ['laporan', 'Laporan', 'chart-no-axes-column'], ['peringkat', 'Peringkat', 'trophy'], ['siswa', 'Siswa', 'graduation-cap'], ['kas', 'Pencocokan Kas', 'scale'], ['log', 'Log Audit', 'history'], ['profil', 'Profil', 'user']]
+    walikelas: [['setoran', 'Setoran', 'banknote'], ['serah', 'Serah Terima', 'hand-coins'], ['dashboard', 'Rekap', 'layout-dashboard'], ['riwayat', 'Riwayat', 'receipt-text'], ['peringkat', 'Peringkat', 'chart-column'], ['profil', 'Profil', 'user']],
+    bendahara: [['dashboard', 'Dashboard', 'layout-dashboard'], ['setoran', 'Setoran', 'banknote'], ['persetujuan', 'Persetujuan', 'circle-check'], ['serah', 'Serah Terima', 'hand-coins'], ['siswa', 'Siswa', 'graduation-cap'], ['riwayat', 'Transaksi', 'receipt-text'], ['kas', 'Pencocokan Kas', 'scale'], ['laporan', 'Laporan', 'chart-no-axes-column'], ['peringkat', 'Peringkat', 'trophy'], ['kenaikan', 'Kenaikan Kelas', 'trending-up'], ['log', 'Log Audit', 'history'], ['pengaturan', 'Pengaturan', 'settings'], ['profil', 'Profil', 'user']],
+    kepsek: [['dashboard', 'Dashboard', 'layout-dashboard'], ['riwayat', 'Transaksi', 'receipt-text'], ['serah', 'Serah Terima', 'hand-coins'], ['laporan', 'Laporan', 'chart-no-axes-column'], ['peringkat', 'Peringkat', 'trophy'], ['siswa', 'Siswa', 'graduation-cap'], ['kas', 'Pencocokan Kas', 'scale'], ['log', 'Log Audit', 'history'], ['profil', 'Profil', 'user']]
   };
   /* peran backend → kunci navigasi */
   function roleKey() { var r = CP.role(); return r === 'orangtua' ? 'orangtua' : r === 'walikelas' ? 'walikelas' : r === 'kepsek' ? 'kepsek' : r === 'bendahara' ? 'bendahara' : ''; }
@@ -41,7 +41,7 @@
     var rk = roleKey(), items = CP.nav(), me = CP.sess.me;
     var many = items.length > 5;
     var nav = items.map(function (n, i) {
-      return html`<a class="nav-i ${many && i >= 4 ? 'm-hide' : ''}" href="#/${n[0]}" data-nav="${n[0]}">${raw(ic(n[2], 22))}<span>${n[1]}</span>${n[0] === 'persetujuan' ? raw('<b class="cnt" data-cnt hidden></b>') : ''}</a>`;
+      return html`<a class="nav-i ${many && i >= 4 ? 'm-hide' : ''}" href="#/${n[0]}" data-nav="${n[0]}">${raw(ic(n[2], 22))}<span>${n[1]}</span>${n[0] === 'persetujuan' ? raw('<b class="cnt" data-cnt hidden></b>') : n[0] === 'serah' ? raw('<b class="cnt" data-cnt2 hidden></b>') : ''}</a>`;
     });
     var more = many ? html`<button type="button" class="nav-i d-hide" data-act="more" aria-haspopup="dialog">${raw(ic('ellipsis', 22))}<span>Lainnya</span></button>` : '';
     var app = $('#app');
@@ -62,6 +62,8 @@
     if (foot && b) foot.textContent = (b.sekolah.nama_sekolah || '') + ' · TA ' + (b.sekolah.tahun_ajaran || '');
     var n = CP.pendingCount();
     $$('[data-cnt]').forEach(function (c) { c.textContent = n > 99 ? '99+' : n; c.hidden = !n; });
+    var n2 = CP.serahCount ? (roleKey() === 'bendahara' ? CP.serahCount() : 0) : 0;
+    $$('[data-cnt2]').forEach(function (c) { c.textContent = n2 > 99 ? '99+' : n2; c.hidden = !n2; });
     var act = $('#tbact');
     if (act) {
       if (roleKey() === 'bendahara') act.innerHTML = CP.str(html`<button type="button" class="icon-btn" data-act="gopers" aria-label="Pengajuan menunggu: ${n}">${raw(ic('bell', 20))}${n ? raw('<span class="badge-dot">' + (n > 99 ? '99+' : n) + '</span>') : ''}</button>`);
@@ -121,6 +123,7 @@
     if (cur.v.update) cur.v.update(); else renderView(false);
   });
   CP.on('menunggu', function (n) { updateChrome(); });
+  CP.on('serah', function (n) { updateChrome(); });
   CP.on('online', function (on) { var o = $('#offline'); if (o) o.hidden = on; });
   CP.on('logout', function (expired) {
     shellOn = false; cur = null; firstShow = true; CP.closeSheets();

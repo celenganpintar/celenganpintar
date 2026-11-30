@@ -52,6 +52,7 @@ a{color:var(--primary);text-underline-offset:3px}
 .badge-dot{position:absolute;top:6px;right:6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--danger);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;line-height:1}
 .main{padding:8px 20px calc(var(--nav-h) + var(--safe-b) + 28px);max-width:720px;margin:0 auto;outline:none}
 .main>*+*{margin-top:16px}
+.main>.sec-h,.main>.note{margin-top:16px}
 .view{animation:vin .18s ease-out}
 @keyframes vin{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}
 
@@ -306,4 +307,5 @@ hr.sep{border:0;border-top:1px solid var(--bd);margin:4px 0}
   .brand-t span{font-size:22px;line-height:30px;font-weight:700;color:var(--tx);letter-spacing:-.015em}
 }
 .cards-g>.empty{grid-column:1/-1}
+.cards-g.w{grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
 .savebar .sm b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -13,19 +13,24 @@
   CP.siswaAktif = function (kelas) { var d = CP.D(); return ((d && d.siswa) || []).filter(function (s) { return s.status === 'Aktif' && (!kelas || s.kelas === kelas); }); };
 
   /* ---------- baris transaksi ---------- */
-  function judulTrx(t) { return /^KOREKSI/i.test(t.ket || '') ? 'Koreksi Transaksi' : t.jenis === 'Setor' ? 'Setoran Tabungan' : 'Penarikan Dana'; }
+  function judulTrx(t) { return /^KOREKSI/i.test(t.ket || '') ? 'Pembatalan (koreksi)' : /^EDIT \[/.test(t.ket || '') ? (t.jenis === 'Setor' ? 'Setoran (diperbaiki)' : 'Penarikan (diperbaiki)') : t.jenis === 'Setor' ? 'Setoran Tabungan' : 'Penarikan Dana'; }
   CP.trxRow = function (t, staff) {
     var masuk = t.jenis === 'Setor';
     var sub = staff ? t.nama + ' (' + t.kelas + ')' : (t.ket && !/^Setoran kelas/.test(t.ket) ? t.ket : (t.sumber || ''));
     return html`<button type="button" class="item" data-act="kw" data-id="${t.id}"><span class="ibox ${masuk ? 'in' : 'out'}">${raw(ic(masuk ? 'arrow-down' : 'arrow-up', 22))}</span>
       <span class="grow"><span class="t clip" style="display:block">${judulTrx(t)}</span><span class="s clip" style="display:block">${sub}${sub ? ' • ' : ''}${CP.jam(t.tgl)}</span></span>
-      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="amt ${masuk ? 'in' : 'out'}">${masuk ? '+' : '−'}${CP.rp(t.nominal)}</span><span class="pill ${masuk ? 'ok' : 'ok'}">${masuk ? 'Tercatat' : 'Disetujui'}</span></span></button>`;
+      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="amt ${masuk ? 'in' : 'out'}">${masuk ? '+' : '−'}${CP.rp(t.nominal)}</span>${trxPill(t, masuk)}</span></button>`;
   };
+  function trxPill(t, masuk) {
+    if (t.balik) return html`<span class="pill no">Dibatalkan</span>`;
+    if (t.koreksi) return html`<span class="pill draft">Pembalik</span>`;
+    return html`<span class="pill ok">${masuk ? 'Tercatat' : 'Disetujui'}</span>`;
+  }
   CP.trxMini = function (t, staff) {
     var masuk = t.jenis === 'Setor';
     return html`<button type="button" class="item" data-act="kw" data-id="${t.id}"><span class="ibox ${masuk ? 'in' : 'out'}">${raw(ic(masuk ? 'arrow-down' : 'arrow-up', 22))}</span>
-      <span class="grow"><span class="t clip" style="display:block">${judulTrx(t)}${staff ? ' • ' + t.nama + ' (' + t.kelas + ')' : ''}</span><span class="s" style="display:block">${CP.waktu(t.tgl)}</span></span>
-      <span class="amt ${masuk ? 'in' : 'out'}">${masuk ? '+' : '−'}${CP.rp(t.nominal)}</span></button>`;
+      <span class="grow"><span class="t clip" style="display:block">${judulTrx(t)}${staff ? ' • ' + t.nama + ' (' + t.kelas + ')' : ''}</span><span class="s" style="display:block">${CP.waktu(t.tgl)}${t.balik ? ' • dibatalkan' : ''}</span></span>
+      <span class="amt ${masuk ? 'in' : 'out'}" ${t.balik ? raw('style="text-decoration:line-through;opacity:.6"') : ''}>${masuk ? '+' : '−'}${CP.rp(t.nominal)}</span></button>`;
   };
 
   /* ---------- kwitansi ---------- */
@@ -39,14 +44,14 @@
     var sk = CP.boot.sekolah, masuk = t.jenis === 'Setor';
     return html`<div class="kw"><div class="kw-h"><b>${sk.nama_sekolah}</b><span class="small muted">Kwitansi ${masuk ? 'Setoran' : 'Penarikan'} Tabungan Siswa</span><div class="kw-no muted" style="margin-top:4px">${t.kw || (d && d.no) || ''}</div></div>
       <div class="kw-amt ${masuk ? 'pos' : 'neg'}">${masuk ? '+' : '−'}${CP.rp(t.nominal)}</div>
-      <dl class="kv"><dt>Tanggal</dt><dd>${CP.tglL(t.tgl)}, ${CP.jam(t.tgl)}</dd><dt>Siswa</dt><dd>${d ? d.siswa.nama : t.nama}</dd><dt>NIS</dt><dd>${t.nis}</dd><dt>Kelas</dt><dd>${t.kelas}</dd><dt>Jenis</dt><dd>${masuk ? 'Setoran' : 'Penarikan'}</dd><dt>Saldo sesudah</dt><dd class="tnum">${CP.rp(t.saldo)}</dd><dt>Dicatat oleh</dt><dd>${t.oleh}</dd>${t.ket ? html`<dt>Keterangan</dt><dd>${t.ket}</dd>` : ''}</dl>
+      <dl class="kv"><dt>Tanggal</dt><dd>${CP.tglL(t.tgl)}, ${CP.jam(t.tgl)}</dd><dt>Siswa</dt><dd>${d ? d.siswa.nama : t.nama}</dd><dt>NIS</dt><dd>${t.nis}</dd><dt>Kelas</dt><dd>${t.kelas}</dd><dt>Jenis</dt><dd>${masuk ? 'Setoran' : 'Penarikan'}</dd><dt>Saldo sesudah</dt><dd class="tnum">${CP.rp(t.saldo)}</dd><dt>Dicatat oleh</dt><dd>${t.oleh}</dd>${t.ket ? html`<dt>Keterangan</dt><dd>${t.ket}</dd>` : ''}${t.balik ? html`<dt>Status</dt><dd class="neg">Dibatalkan / sudah diperbaiki</dd>` : ''}${CP.role() !== 'orangtua' && t.sumber === 'Wali Kelas' ? html`<dt>Serah terima</dt><dd>${t.serah ? t.serah : 'Belum diserahkan (di tangan wali)'}</dd>` : ''}</dl>
       <div class="kw-qr" id="kwqr">${d ? html`<span class="small muted">Memuat kode QR…</span>` : html`<div class="sk" style="width:96px;height:96px"></div>`}</div>
       <p class="small muted center">Pindai QR untuk memastikan kwitansi ini asli.</p></div>`;
   }
   CP.openKwitansi = function (t) {
     var d = null, qrSvg = '';
-    var staffKoreksi = CP.role() === 'bendahara' && !/^KOREKSI/i.test(t.ket || '');
-    var sh = CP.sheet('Kwitansi', html`<div id="kwbox">${kwBody(t, null)}</div><div class="actions"><button type="button" class="btn" data-pr disabled>${raw(ic('printer', 18))}Cetak / PDF</button>${staffKoreksi ? html`<button type="button" class="btn danger" data-kor>${raw(ic('undo-2', 18))}Koreksi</button>` : html`<button type="button" class="btn sec" data-close>Tutup</button>`}</div>`, { noFocus: true });
+    var izin = CP.trxIzin(t);
+    var sh = CP.sheet('Kwitansi', html`<div id="kwbox">${kwBody(t, null)}</div>${izin && izin.kunci ? html`<div class="note warn">${raw(ic('lock', 18))}<span>${izin.kunci}</span></div>` : ''}<div class="actions"><button type="button" class="btn" data-pr disabled>${raw(ic('printer', 18))}Cetak / PDF</button>${izin && izin.ubah ? html`<button type="button" class="btn sec" data-ubah>${raw(ic('pencil', 18))}Ubah nominal</button>` : ''}${izin && !izin.kunci ? html`<button type="button" class="btn danger" data-kor>${raw(ic('undo-2', 18))}Batalkan</button>` : html`<button type="button" class="btn sec" data-close>Tutup</button>`}</div>`, { noFocus: true });
     function fill() {
       var box = $('#kwbox', sh.el); if (!box) return;
       box.innerHTML = CP.str(kwBody(t, d));
@@ -62,19 +67,47 @@
         CP.print(html`<div class="kw-print"><div style="text-align:center"><b style="font-size:15px">${sk.nama_sekolah}</b><br>Kwitansi ${masuk ? 'Setoran' : 'Penarikan'} Tabungan Siswa<br><span style="font-family:monospace">${t.kw}</span></div><div class="amt">${masuk ? '+' : '−'}${CP.rp(t.nominal)}</div>
           <table><tr><td>Tanggal</td><td>${CP.tglL(t.tgl)}, ${CP.jam(t.tgl)}</td></tr><tr><td>Siswa</td><td>${d ? d.siswa.nama : t.nama}</td></tr><tr><td>NIS / Kelas</td><td>${t.nis} / ${t.kelas}</td></tr><tr><td>Saldo sesudah</td><td>${CP.rp(t.saldo)}</td></tr><tr><td>Dicatat oleh</td><td>${t.oleh}</td></tr>${t.ket ? html`<tr><td>Keterangan</td><td>${t.ket}</td></tr>` : ''}</table>
           <div style="display:flex;justify-content:center;margin-top:10px"><div style="width:110px;height:110px">${raw(qrSvg)}</div></div><p style="text-align:center;font-size:10px;margin:6px 0 0">Pindai QR untuk memverifikasi keaslian kwitansi</p></div>`);
-      } else if (e.target.closest('[data-kor]')) { sh.close(); koreksi(t); }
+      } else if (e.target.closest('[data-kor]')) { sh.close(); ubahTrx(t, true); }
+      else if (e.target.closest('[data-ubah]')) { sh.close(); ubahTrx(t, false); }
     });
   };
   CP.act.kw = function (el) { var t = findTrx(el.dataset.id); if (t) CP.openKwitansi(t); };
 
-  function koreksi(t) {
-    var sh = CP.sheet('Koreksi transaksi', html`<div class="note warn">${raw(ic('triangle-alert', 18))}<span>Transaksi asli tidak dihapus. Sistem membuat transaksi pembalik sebesar <b>${CP.rp(t.nominal)}</b> (${t.jenis === 'Setor' ? 'penarikan' : 'setoran'}) untuk ${t.nama} (${t.kelas}).</span></div>
-      <form class="form" id="kf" novalidate><div class="field"><label for="kal">Alasan koreksi (wajib)</label><textarea class="inp" id="kal" maxlength="200" placeholder="Contoh: salah input nominal" autofocus></textarea><span class="err" id="kae" role="alert"></span></div><button class="btn solid-danger block" type="submit">Buat transaksi koreksi</button></form>`);
-    $('#kf', sh.el).addEventListener('submit', function (e) {
+  /* Siapa boleh mengubah/membatalkan transaksi: bendahara (semua, kecuali sedang menunggu konfirmasi serah terima),
+     wali kelas (hanya setoran yang ia catat dan belum diserahkan). Aturan yang sama dijaga ulang di server. */
+  CP.trxIzin = function (t) {
+    var role = CP.role(), d = CP.D() || {};
+    if (t.koreksi || t.balik) return null;
+    if (role === 'bendahara') {
+      if (t.serah) { var b = ((d.serah && d.serah.daftar) || []).filter(function (x) { return x.id === t.serah; })[0]; if (b && b.status === 'Menunggu Konfirmasi') return { kunci: 'Setoran ini sedang menunggu konfirmasi serah terima ' + t.serah + '. Konfirmasi atau kembalikan penyerahan itu dulu.' }; }
+      return { ubah: !(t.jenis === 'Tarik' && t.sumber === 'Pengajuan Ortu') };
+    }
+    if (role === 'walikelas') {
+      if (t.jenis !== 'Setor' || t.sumber !== 'Wali Kelas') return null;
+      if (t.serah) return { kunci: 'Setoran ini sudah diserahkan (' + t.serah + '). Batalkan penyerahan selama belum dikonfirmasi, atau minta bendahara memperbaikinya.' };
+      return { ubah: true };
+    }
+    return null;
+  };
+  function ubahTrx(t, batal) {
+    var masuk = t.jenis === 'Setor';
+    var sh = CP.sheet(batal ? 'Batalkan transaksi' : 'Ubah nominal transaksi', html`<div class="mint-box"><dl class="kv"><dt>Siswa</dt><dd>${t.nama} (${t.kelas})</dd><dt>Transaksi</dt><dd>${masuk ? 'Setoran' : 'Penarikan'} ${CP.rp(t.nominal)} • ${CP.tgl(t.tgl)}</dd></dl></div>
+      <div class="note warn">${raw(ic('triangle-alert', 18))}<span>Transaksi asli <b>tidak dihapus</b>. Sistem mencatat pembalik ${CP.rp(t.nominal)} (${masuk ? 'penarikan' : 'setoran'})${batal ? '' : ' lalu mencatat nominal yang benar'}. Tanggal transaksi tetap ${CP.tgl(t.tgl)} dan saldo ${t.nama} menyesuaikan.</span></div>
+      <form class="form" id="kf" novalidate>${batal ? '' : html`<div class="field"><label for="knom">Nominal yang benar</label><div class="rp-inp"><b>Rp</b><input id="knom" inputmode="numeric" autocomplete="off" placeholder="0" autofocus></div></div>`}
+        <div class="field"><label for="kal">Alasan (wajib)</label><textarea class="inp" id="kal" maxlength="200" placeholder="Contoh: salah ketik nominal / salah siswa" ${batal ? 'autofocus' : ''}></textarea></div><span class="err" id="kae" role="alert"></span>
+        <div class="actions"><button type="button" class="btn sec" data-close>Batal</button><button class="btn ${batal ? 'solid-danger' : ''}" type="submit">${batal ? 'Batalkan transaksi' : 'Simpan perubahan'}</button></div></form>`);
+    var f = $('#kf', sh.el); if (!batal) CP.rpInput($('#knom', f));
+    f.addEventListener('submit', function (e) {
       e.preventDefault();
-      var a = $('#kal', sh.el).value.trim(); if (a.length < 3) { $('#kae', sh.el).textContent = 'Tulis alasan koreksi (minimal 3 huruf).'; return; }
-      var btn = $('button[type=submit]', sh.el); CP.busy(btn, true);
-      CP.write('koreksi', { id: t.id, alasan: a }).then(function () { sh.close(); CP.toast('Koreksi dicatat'); R.items = null; CP.bumpEpoch(); return CP.refresh(true); }).catch(function (er) { CP.busy(btn, false); $('#kae', sh.el).textContent = CP.errMsg(er); });
+      var a = $('#kal', f).value.trim(), er = $('#kae', f), n = batal ? 0 : CP.rpVal($('#knom', f));
+      if (!batal && !n) { er.textContent = 'Isi nominal yang benar (lebih dari 0).'; return; }
+      if (!batal && n === t.nominal) { er.textContent = 'Nominal sama dengan yang tercatat.'; return; }
+      if (a.length < 3) { er.textContent = 'Tulis alasan (minimal 3 huruf).'; return; }
+      var btn = $('button[type=submit]', f); CP.busy(btn, true); er.textContent = '';
+      CP.write('trxEdit', { id: t.id, nominalBaru: n, alasan: a }).then(function () {
+        sh.close(); CP.toast(batal ? 'Transaksi dibatalkan' : 'Nominal diperbaiki'); R.items = null; CP.bumpEpoch();
+        return CP.refresh(true).then(function () { CP.rerender(); });
+      }).catch(function (er2) { CP.busy(btn, false); er.textContent = CP.errMsg(er2); });
     });
   }
 
@@ -120,7 +153,7 @@
           ${st ? '' : html`<button type="button" class="icon-btn" data-act="rsearch" aria-label="Cari transaksi" aria-expanded="${R.search}">${raw(ic('search', 20))}</button>`}</div>
         ${st || R.search ? html`<div class="row wrap" style="gap:10px"><div class="inp-wrap grow" style="min-width:200px">${raw(ic('search', 20))}<input class="inp" id="rq" type="search" placeholder="${st ? 'Cari nama, NIS, atau keterangan…' : 'Cari transaksi…'}" value="${R.q}" aria-label="Cari transaksi"></div>
           ${st && kls.length > 1 ? html`<select class="inp" id="rk" aria-label="Filter kelas" style="width:auto;min-width:130px"><option value="">Semua kelas</option>${kls.map(function (k) { return html`<option ${R.kelas === k ? 'selected' : ''}>${k}</option>`; })}</select>` : ''}</div>` : ''}
-        <div class="note">${raw(ic('receipt-text', 20))}<span>Ketuk transaksi untuk melihat kwitansi & mencetak PDF.</span></div>
+        <div class="note">${raw(ic('receipt-text', 20))}<span>Ketuk transaksi untuk melihat kwitansi, mencetak PDF${CP.role() === 'bendahara' || CP.role() === 'walikelas' ? ', atau memperbaiki salah input' : ''}.</span></div>
         <div id="rlist" class="grid" style="gap:10px"></div>
         <button type="button" class="btn sec block" id="rmore" data-act="rmore" hidden>Muat lebih banyak</button><p class="small muted center" id="rtotal"></p>`;
     },
