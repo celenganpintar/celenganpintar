@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Celengan Pintar</title>
+  <meta name="description" content="Pencatatan tabungan siswa SD kelas 1–6">
+  <meta name="theme-color" content="#0E1608">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
+  <link rel="preload" href="./assets/jakarta.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+  <div id="spanduk" class="spanduk" role="status" hidden></div>
+  <main id="isi" class="isi" tabindex="-1"></main>
+  <nav id="nav" class="nav" aria-label="Menu utama" hidden></nav>
+  <div id="lapisan"></div>
+  <div id="notif" class="notif" aria-live="polite"></div>
+  <div id="cetak" aria-hidden="true"></div>
+  <noscript><p style="padding:24px">Aktifkan JavaScript untuk memakai Celengan Pintar.</p></noscript>
+
+  <script src="./vendor/gsap.min.js" defer></script>
+  <script src="./vendor/ScrollTrigger.min.js" defer></script>
+  <script src="./vendor/motion.js" defer></script>
+  <script src="./vendor/lenis.min.js" defer></script>
+  <script src="./js/config.js" defer></script>
+  <script src="./js/logika.js" defer></script>
+  <script src="./js/ikon.js" defer></script>
+  <script src="./js/ui.js" defer></script>
+  <script src="./js/data.js" defer></script>
+  <script src="./js/hal-utama.js" defer></script>
+  <script src="./js/hal-siswa.js" defer></script>
+  <script src="./js/hal-lain.js" defer></script>
+  <script src="./js/app.js" defer></script>
+</body>
+</html>
